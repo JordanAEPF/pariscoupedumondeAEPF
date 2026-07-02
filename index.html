@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Jeu des points</title>
+  <style>
+    :root{--bg:#0f172a;--card:#ffffff;--text:#111827;--muted:#6b7280;--accent:#2563eb;--accent2:#f59e0b;--danger:#dc2626;--ok:#16a34a}
+    *{box-sizing:border-box} body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;background:radial-gradient(circle at top,#1d4ed8 0,#0f172a 45%,#020617 100%);min-height:100vh;color:var(--text);display:flex;align-items:center;justify-content:center;padding:18px}
+    .app{width:100%;max-width:760px}.card{background:rgba(255,255,255,.96);border-radius:28px;padding:26px;box-shadow:0 24px 70px rgba(0,0,0,.35);overflow:hidden}.top{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:18px}.badge{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:999px;background:#eff6ff;color:#1d4ed8;font-weight:700;font-size:13px}h1{font-size:clamp(28px,5vw,44px);line-height:1.02;margin:12px 0 8px}p{color:var(--muted);line-height:1.55}.hero{text-align:center;padding:8px 0 20px}.gift{font-size:62px;filter:drop-shadow(0 10px 10px rgba(0,0,0,.18));animation:float 2.4s ease-in-out infinite}@keyframes float{50%{transform:translateY(-8px)}}
+    select,input{width:100%;font:inherit;padding:14px 15px;border:1px solid #d1d5db;border-radius:15px;background:white;margin:8px 0 12px}button{font:inherit;border:0;border-radius:16px;padding:14px 18px;font-weight:800;cursor:pointer;transition:.15s transform,.15s opacity;background:var(--accent);color:white}button:hover{transform:translateY(-1px)}button.secondary{background:#e5e7eb;color:#111827}button.danger{background:var(--danger)}button.ok{background:var(--ok)}button:disabled{opacity:.55;cursor:not-allowed;transform:none}.row{display:flex;gap:10px;flex-wrap:wrap}.row>*{flex:1}.hidden{display:none!important}.result{margin-top:18px;padding:24px;border-radius:24px;background:linear-gradient(135deg,#fff7ed,#eff6ff);text-align:center;border:1px solid #fed7aa}.score{font-size:72px;font-weight:950;color:var(--accent);letter-spacing:-3px;margin:8px 0}.small{font-size:13px;color:var(--muted)}.admin{margin-top:20px;border-top:1px solid #e5e7eb;padding-top:18px}.table-wrap{overflow:auto;margin-top:12px;border:1px solid #e5e7eb;border-radius:16px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 12px;border-bottom:1px solid #e5e7eb}th{background:#f9fafb}tr:last-child td{border-bottom:0}.pill{display:inline-block;border-radius:999px;padding:3px 9px;font-size:12px;font-weight:700}.pill.done{background:#dcfce7;color:#166534}.pill.wait{background:#fef3c7;color:#92400e}.loader{width:52px;height:52px;border:6px solid #dbeafe;border-top-color:var(--accent);border-radius:50%;animation:spin 1s linear infinite;margin:18px auto}@keyframes spin{to{transform:rotate(360deg)}}.confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden}.confetti span{position:absolute;top:-20px;width:10px;height:16px;background:var(--accent2);animation:fall 1.8s linear forwards}@keyframes fall{to{transform:translateY(105vh) rotate(720deg);opacity:.7}}.qr{display:flex;gap:14px;align-items:center;flex-wrap:wrap;background:#f8fafc;border:1px solid #e5e7eb;border-radius:18px;padding:14px;margin-top:12px}.qr img{width:120px;height:120px;border-radius:12px;background:white;padding:6px}.notice{background:#fef3c7;color:#78350f;border:1px solid #fcd34d;border-radius:16px;padding:12px 14px;margin:12px 0}.footer{text-align:center;color:rgba(255,255,255,.68);font-size:12px;margin-top:14px}
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <div class="top"><span class="badge">🎁 Jeu des points</span><button class="secondary" id="adminToggle">Admin</button></div>
+      <section id="playerView">
+        <div class="hero"><div class="gift">🎁</div><h1>Tire ton nombre de points</h1><p>Choisis ton pseudo, puis lance le tirage. Chaque participant ne peut jouer qu’une seule fois.</p></div>
+        <label for="participant">Ton pseudo</label>
+        <select id="participant"><option value="">Chargement...</option></select>
+        <button id="drawBtn" style="width:100%">🎲 Je tire mon score</button>
+        <div id="loading" class="hidden"><div class="loader"></div><p style="text-align:center">Tirage en cours...</p></div>
+        <div id="result" class="result hidden"></div>
+      </section>
+      <section id="adminView" class="admin hidden">
+        <h2>Administration</h2>
+        <p>Entre le code admin pour voir les résultats, le QR code et exporter le tableau.</p>
+        <input id="adminCode" type="password" placeholder="Code admin" />
+        <div class="row"><button id="loadAdmin">Voir les résultats</button><button class="secondary" id="backPlayer">Retour jeu</button></div>
+        <div id="adminPanel" class="hidden">
+          <div class="qr"><img id="qrImg" alt="QR code du jeu"><div><strong>QR code à afficher/imprimer</strong><p class="small">Il pointe vers cette page GitHub Pages.</p><button class="secondary" id="printBtn">Imprimer</button></div></div>
+          <div class="row" style="margin-top:12px"><button class="secondary" id="refreshBtn">Actualiser</button><button class="ok" id="exportBtn">Exporter CSV</button><button class="danger" id="resetBtn">Réinitialiser</button></div>
+          <div id="stats" class="notice"></div>
+          <div class="table-wrap"><table><thead><tr><th>Participant</th><th>Statut</th><th>Points</th><th>Date</th></tr></thead><tbody id="resultsBody"></tbody></table></div>
+        </div>
+      </section>
+      <div id="setupWarning" class="notice hidden">Configuration manquante : ajoute l’URL Apps Script dans le fichier index.html.</div>
+    </div>
+    <div class="footer">Jeu interne — tirage aléatoire</div>
+  </div>
+  <div class="confetti" id="confetti"></div>
+<script>
+const CONFIG = {
+  SCRIPT_URL: "REMPLACE_ICI_PAR_URL_APPS_SCRIPT",
+  PARTICIPANTS: ["Vivi95130","Marion H","IngridLo","Directricesupportrice","Lauuu","Nana13","Fanny M","LaParisienne","Solène R","Alba","Valy","Valou the Best","Nanon","Tina","Cleeem","AnneVPT"],
+  POINTS: [1,5,10,15]
+};
+const $ = id => document.getElementById(id);
+let lastAdminData = [];
+function isConfigured(){return CONFIG.SCRIPT_URL && !CONFIG.SCRIPT_URL.includes('REMPLACE_ICI')}
+function jsonp(params){
+  return new Promise((resolve,reject)=>{
+    if(!isConfigured()) return reject(new Error('Configuration manquante'));
+    const cb='cb_'+Date.now()+'_'+Math.random().toString(36).slice(2);
+    window[cb]=(data)=>{delete window[cb]; script.remove(); resolve(data)};
+    const qs=new URLSearchParams({...params, callback:cb}).toString();
+    const script=document.createElement('script');
+    script.src=CONFIG.SCRIPT_URL+'?'+qs;
+    script.onerror=()=>{delete window[cb]; script.remove(); reject(new Error('Erreur de connexion'))};
+    document.body.appendChild(script);
+  });
+}
+function populateParticipants(done=[]){
+  const select=$('participant'); select.innerHTML='<option value="">Sélectionne ton pseudo</option>';
+  CONFIG.PARTICIPANTS.forEach(name=>{
+    const opt=document.createElement('option'); opt.value=name; opt.textContent=done.includes(name)?`${name} — déjà joué`:name; opt.disabled=done.includes(name); select.appendChild(opt);
+  });
+}
+function party(){
+  const box=$('confetti'); box.innerHTML='';
+  for(let i=0;i<80;i++){const s=document.createElement('span');s.style.left=Math.random()*100+'vw';s.style.background=['#2563eb','#f59e0b','#16a34a','#dc2626','#9333ea'][i%5];s.style.animationDelay=(Math.random()*0.5)+'s';box.appendChild(s)}
+  setTimeout(()=>box.innerHTML='',2400);
+}
+async function loadStatus(){
+  if(!isConfigured()){ $('setupWarning').classList.remove('hidden'); populateParticipants([]); return; }
+  try{ const r=await jsonp({action:'status'}); populateParticipants(r.done||[]); }catch(e){ populateParticipants([]); }
+}
+$('drawBtn').onclick=async()=>{
+  const name=$('participant').value;
+  if(!name) return alert('Choisis ton pseudo avant de tirer.');
+  $('drawBtn').disabled=true; $('loading').classList.remove('hidden'); $('result').classList.add('hidden');
+  try{
+    const r=await jsonp({action:'draw', participant:name, points:CONFIG.POINTS.join('|')});
+    if(!r.ok){ throw new Error(r.message||'Tirage impossible'); }
+    setTimeout(()=>{
+      $('loading').classList.add('hidden');
+      $('result').innerHTML=`<h2>🎊 Bravo ${name} !</h2><div class="score">${r.points}</div><p>points remportés</p><p class="small">Ton score est enregistré.</p>`;
+      $('result').classList.remove('hidden'); party(); loadStatus(); $('drawBtn').disabled=false;
+    },900);
+  }catch(e){ $('loading').classList.add('hidden'); alert(e.message); $('drawBtn').disabled=false; loadStatus(); }
+};
+$('adminToggle').onclick=()=>{ $('playerView').classList.add('hidden'); $('adminView').classList.remove('hidden'); setQr(); };
+$('backPlayer').onclick=()=>{ $('adminView').classList.add('hidden'); $('playerView').classList.remove('hidden'); };
+function setQr(){ const url=location.href.split('#')[0]; $('qrImg').src='https://api.qrserver.com/v1/create-qr-code/?size=240x240&data='+encodeURIComponent(url); }
+async function loadAdmin(){
+  const code=$('adminCode').value.trim(); if(!code) return alert('Entre le code admin.');
+  const r=await jsonp({action:'admin', code}); if(!r.ok) return alert(r.message||'Code incorrect');
+  lastAdminData=r.results||[]; renderAdmin(lastAdminData); $('adminPanel').classList.remove('hidden');
+}
+function renderAdmin(results){
+  const map=new Map(results.map(x=>[x.participant,x])); const played=results.length;
+  $('stats').textContent=`${played} participant(s) ont joué sur ${CONFIG.PARTICIPANTS.length}. ${CONFIG.PARTICIPANTS.length-played} restant(s).`;
+  $('resultsBody').innerHTML='';
+  CONFIG.PARTICIPANTS.forEach(name=>{
+    const r=map.get(name); const tr=document.createElement('tr');
+    tr.innerHTML=`<td>${name}</td><td>${r?'<span class="pill done">A joué</span>':'<span class="pill wait">En attente</span>'}</td><td>${r?r.points:''}</td><td>${r?new Date(r.date).toLocaleString('fr-FR'):''}</td>`;
+    $('resultsBody').appendChild(tr);
+  });
+}
+$('loadAdmin').onclick=loadAdmin; $('refreshBtn').onclick=loadAdmin; $('printBtn').onclick=()=>window.print();
+$('exportBtn').onclick=()=>{
+  const rows=[['Participant','Points','Date']].concat(lastAdminData.map(r=>[r.participant,r.points,r.date]));
+  const csv=rows.map(row=>row.map(v=>'"'+String(v??'').replaceAll('"','""')+'"').join(';')).join('\n');
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'}); const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='resultats-jeu-points.csv'; a.click();
+};
+$('resetBtn').onclick=async()=>{
+  if(!confirm('Réinitialiser tous les résultats ?')) return;
+  const code=$('adminCode').value.trim(); const r=await jsonp({action:'reset', code}); if(!r.ok) return alert(r.message||'Erreur');
+  await loadAdmin(); await loadStatus(); alert('Jeu réinitialisé.');
+};
+loadStatus();
+</script>
+</body>
+</html>
